@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>졸업 · 교직 플래너 최종</title>
+<style>
+body{
+    font-family:Arial;
+    background:#f5f5f5;
+    padding:20px;
+}
+.container{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:20px;
+}
+.card{
+    background:white;
+    padding:20px;
+    border-radius:15px;
+}
+.course{
+    padding:8px;
+    margin:6px 0;
+    border-radius:8px;
+}
+.required{background:#fff8d6;}
+.area{background:#eaf3ff;}
+.ped{background:#ffeaea;}
+.sem-box{
+    border:1px solid #ddd;
+    padding:10px;
+    margin-bottom:10px;
+    border-radius:8px;
+}
+button{
+    margin:4px;
+    padding:8px 12px;
+}
+.remove-btn{
+    margin-left:8px;
+}
+</style>
+</head>
+<body>
+
+<div class="card">
+    <h1>졸업 · 교직 플래너</h1>
+    <div id="currentSem">현재 학기: 없음</div>
+    <div id="totalCredit">총 전공학점: 0 / 50</div>
+    <div id="result"></div>
+    <div id="detail"></div>
+</div>
+
+<div class="container">
+    <div class="card">
+        <h2>과목 선택</h2>
+        <label>학년 선택:</label>
+        <select id="gradeSelect" onchange="showCourseList()">
+            <option value="1">1학년</option>
+            <option value="2">2학년</option>
+            <option value="3">3학년</option>
+            <option value="4">4학년</option>
+        </select>
+        <hr>
+        <div id="courseList"></div>
+    </div>
+
+    <div class="card">
+        <h2>수강 현황</h2>
+        <div id="semesterButtons"></div>
+        <hr>
+        <div id="semesterView"></div>
+    </div>
+</div>
+
+<script>
+const semesterButtons = [
+"1학기","1학기 하계",
+"2학기","2학기 동계",
+"3학기","3학기 하계",
+"4학기","4학기 동계"
+];
+
+const limits = {
+"1학기":19,"2학기":19,"3학기":19,"4학기":19,
+"1학기 하계":6,"2학기 동계":6,"3학기 하계":6,"4학기 동계":6
+};
+
+const courses = {
+1:{
+ odd:[
+  {name:"비주얼언어프로그래밍",credit:3},
+  {name:"인터넷과 컴퓨터교육",credit:3},
+  {name:"문제해결향상프로그래밍",credit:3}
+ ],
+ even:[
+  {name:"프로그래밍",credit:3,area:1},
+  {name:"논리회로",credit:3,area:5},
+  {name:"이산수학",credit:3,area:2}
+ ]
+},
+2:{
+ odd:[
+  {name:"자료구조",credit:3,required:true,area:3},
+  {name:"객체지향프로그래밍교육",credit:3,required:true},
+  {name:"컴퓨터구조",credit:3,area:5},
+  {name:"정보통신윤리",credit:2,area:6}
+ ],
+ even:[
+  {name:"인공지능",credit:3,required:true,area:2},
+  {name:"AI융합프로그래밍교육",credit:3},
+  {name:"정보교과수업실제",credit:2},
+  {name:"이러닝시스템구축및운영",credit:3}
+ ]
+},
+3:{
+ odd:[
+  {name:"운영체제",credit:3,required:true,area:4},
+  {name:"데이터통신",credit:3},
+  {name:"데이터베이스",credit:3},
+  {name:"ICT활용융합교육론",credit:3},
+  {name:"정보컴퓨터교과교육론",credit:3,ped:true}
+ ],
+ even:[
+  {name:"알고리즘",credit:3,area:2},
+  {name:"네트워크",credit:3,area:4},
+  {name:"데이터베이스교육실제연구",credit:3},
+  {name:"시스템프로그래밍",credit:3},
+  {name:"프로그래밍언어론",credit:3},
+  {name:"정보컴퓨터교과교재연구및지도법",credit:3,ped:true}
+ ]
+},
+4:{
+ odd:[
+  {name:"졸업시험",credit:1,required:true},
+  {name:"빅데이터분석",credit:3},
+  {name:"소프트웨어공학",credit:3,area:6},
+  {name:"컴퓨터교육론",credit:3,area:1},
+  {name:"정보컴퓨터교과논리논술",credit:3,ped:true}
+ ],
+ even:[
+  {name:"컴퓨터중심창의융합실체",credit:3},
+  {name:"정보교과평가방법론",credit:3},
+  {name:"클라우드컴퓨팅",credit:3},
+  {name:"시스템분석및설계",credit:3}
+ ]
+}
+};
+
+let currentSemester = "";
+let selectedCourses = [];
+
+function renderSemesterButtons(){
+    document.getElementById("semesterButtons").innerHTML =
+        semesterButtons.map(s =>
+            `<button onclick="selectSemester('${s}')">${s}</button>`
+        ).join("");
+}
+
+function selectSemester(sem){
+    currentSemester = sem;
+    document.getElementById("currentSem").innerHTML =
+        `현재 학기: <b>${sem}</b>`;
+    showCourseList();
+}
+
+function isOddSemester(){
+    return currentSemester.includes("1학기") ||
+           currentSemester.includes("3학기");
+}
+
+function showCourseList(){
+    if(!currentSemester) return;
+
+    const grade = document.getElementById("gradeSelect").value;
+    let list = isOddSemester()
+        ? courses[grade].odd
+        : courses[grade].even;
+
+    const takenNames = selectedCourses.map(c=>c.name);
+    list = list.filter(c => !takenNames.includes(c.name));
+
+    let html = `<h3>${grade}학년 ${
+        isOddSemester() ? "1학기" : "2학기"
+    } 과목</h3>`;
+
+    list.forEach(c=>{
+        let cls="", label="";
+
+        if(c.ped){ cls="ped"; label="⭐ "; }
+        else if(c.required){ cls="required"; label="🟨 "; }
+        else if(c.area){ cls="area"; label=`🔵${c.area} `; }
+
+        html += `
+        <div class="course ${cls}">
+            <button onclick="addCourse('${c.name}',${c.credit},${c.area||0},${c.ped?1:0})">
+                추가
+            </button>
+            ${label}${c.name} (${c.credit})
+        </div>
+        `;
+    });
+
+    document.getElementById("courseList").innerHTML = html;
+}
+
+function addCourse(name,credit,area,ped){
+    selectedCourses.push({
+        name,credit,area,ped,
+        semester:currentSemester
+    });
+
+    showCourseList();
+    updateAll();
+}
+
+function removeCourse(name,semester){
+    selectedCourses =
+        selectedCourses.filter(c =>
+            !(c.name===name && c.semester===semester)
+        );
+
+    showCourseList();
+    updateAll();
+}
+
+function updateAll(){
+    let total=0;
+    let semCredit={};
+    let semCourses={};
+    let area={1:0,2:0,3:0,4:0,5:0,6:0};
+    let ped=0;
+
+    semesterButtons.forEach(s=>{
+        semCredit[s]=0;
+        semCourses[s]=[];
+    });
+
+    selectedCourses.forEach(c=>{
+        total += c.credit;
+        semCredit[c.semester]+=c.credit;
+        semCourses[c.semester].push(c);
+
+        if(c.area) area[c.area]++;
+        if(c.ped) ped++;
+    });
+
+    let html="";
+    semesterButtons.forEach(s=>{
+        html += `<div class="sem-box">
+        <b>${s}</b> (${semCredit[s]} / ${limits[s]})
+        ${semCredit[s] > limits[s] ? " ⚠초과" : ""}
+        <br>`;
+
+        if(semCourses[s].length===0){
+            html += "없음";
+        }else{
+            semCourses[s].forEach(c=>{
+                html += `
+                ${c.name}
+                <button class="remove-btn"
+                    onclick="removeCourse('${c.name}','${s}')">❌</button>
+                <br>
+                `;
+            });
+        }
+
+        html += `</div>`;
+    });
+
+    document.getElementById("semesterView").innerHTML = html;
+    document.getElementById("totalCredit").innerHTML =
+        `총 전공학점: ${total} / 50`;
+
+    const major = total >= 50;
+    const a1 = area[1] >= 2;
+    const others = [2,3,4,5,6].every(n=>area[n]>=1);
+    const pedOk = ped >= 3;
+
+    document.getElementById("result").innerHTML =
+        major && a1 && others && pedOk
+        ? "🎉 졸업 / 교직 충족"
+        : "⚠ 미충족";
+
+    document.getElementById("detail").innerHTML =
+        `
+        교직분야1: ${area[1]}/2<br>
+        교직분야2: ${area[2]}/1<br>
+        교직분야3: ${area[3]}/1<br>
+        교직분야4: ${area[4]}/1<br>
+        교직분야5: ${area[5]}/1<br>
+        교직분야6: ${area[6]}/1<br>
+        교과필수: ${ped}/3
+        `;
+}
+
+renderSemesterButtons();
+updateAll();
+</script>
+
+</body>
+</html>
