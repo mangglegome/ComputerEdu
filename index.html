@@ -27,6 +27,9 @@ body{
 .required{background:#fff8d6;}
 .area{background:#eaf3ff;}
 .ped{background:#ffeaea;}
+.theory{background:#eafbea;}
+.literacy{background:#f3eaff;}
+.practicum{background:#fff0e0;}
 .sem-box{
     border:1px solid #ddd;
     padding:10px;
@@ -40,6 +43,49 @@ button{
 .remove-btn{
     margin-left:8px;
 }
+h3.section-title{
+    margin-top:18px;
+    margin-bottom:4px;
+    border-bottom:2px solid #333;
+    padding-bottom:4px;
+}
+.status-ok{
+    color:#1a7d1a;
+    font-weight:bold;
+}
+.status-bad{
+    color:#c0392b;
+    font-weight:bold;
+}
+.status-line{
+    display:inline-block;
+    padding:4px 8px;
+    border-radius:6px;
+    margin:2px 0;
+}
+.status-line.ok{
+    background:#eaffea;
+}
+.status-line.bad{
+    background:#ffeaea;
+}
+.result-box{
+    padding:12px;
+    border-radius:10px;
+    font-weight:bold;
+    font-size:1.1em;
+    margin-top:8px;
+}
+.result-box.ok{
+    background:#eaffea;
+    color:#1a7d1a;
+    border:2px solid #1a7d1a;
+}
+.result-box.bad{
+    background:#ffeaea;
+    color:#c0392b;
+    border:2px solid #c0392b;
+}
 </style>
 </head>
 <body>
@@ -47,7 +93,15 @@ button{
 <div class="card">
     <h1>졸업 · 교직 플래너</h1>
     <div id="currentSem">현재 학기: 없음</div>
+    <div>
+        <label>
+            <input type="checkbox" id="certCheck" onchange="toggleCert()">
+            정교사 자격증 보유 (보유 시 교직이론/교직소양/교육실습 자동 충족)
+        </label>
+    </div>
     <div id="totalCredit">총 전공학점: 0 / 50</div>
+    <div id="totalTeachCredit">총 교직학점: 0</div>
+    <div id="grandTotalCredit">총 학점(전공+교직): 0</div>
     <div id="result"></div>
     <div id="detail"></div>
 </div>
@@ -64,6 +118,9 @@ button{
         </select>
         <hr>
         <div id="courseList"></div>
+
+        <h3 class="section-title">교직 과정 (교직이론 / 교직소양 / 교육실습)</h3>
+        <div id="teachingList"></div>
     </div>
 
     <div class="card">
@@ -148,8 +205,47 @@ const courses = {
 }
 };
 
+// 교직 과정 (전공학점과 별도로 관리되는 교직학점)
+const teachingRequirements = {
+    theory:{label:"교직이론", minCredit:12, minCount:6},
+    literacy:{label:"교직소양", minCredit:6, minCount:0},
+    practicum:{label:"교육실습", minCredit:4, minCount:0}
+};
+
+const teachingCourses = {
+ theory:[
+  {name:"교육학개론",credit:2},
+  {name:"교육철학 및 교육사",credit:2},
+  {name:"교육과정",credit:2},
+  {name:"교육심리",credit:2},
+  {name:"교육평가",credit:2},
+  {name:"생활지도 및 상담",credit:2},
+  {name:"교육방법 및 교육공학",credit:2},
+  {name:"교육사회",credit:2},
+  {name:"교육행정 및 교육경영",credit:2}
+ ],
+ literacy:[
+  {name:"특수교육학개론",credit:2},
+  {name:"교직실무",credit:1},
+  {name:"디지털 교육",credit:1},
+  {name:"학교폭력 예방 및 학생의 이해",credit:2}
+ ],
+ practicum:[
+  {name:"학교현장실습",credit:2},
+  {name:"학교현장이해교육",credit:1},
+  {name:"교육봉사활동",credit:1}
+ ]
+};
+
 let currentSemester = "";
-let selectedCourses = [];
+let selectedCourses = [];        // 전공 과목
+let selectedTeaching = [];       // 교직 과목
+let hasTeachingCert = false;      // 정교사 자격증 보유 여부
+
+function toggleCert(){
+    hasTeachingCert = document.getElementById("certCheck").checked;
+    updateAll();
+}
 
 function renderSemesterButtons(){
     document.getElementById("semesterButtons").innerHTML =
@@ -163,6 +259,7 @@ function selectSemester(sem){
     document.getElementById("currentSem").innerHTML =
         `현재 학기: <b>${sem}</b>`;
     showCourseList();
+    showTeachingList();
 }
 
 function isOddSemester(){
@@ -171,7 +268,10 @@ function isOddSemester(){
 }
 
 function showCourseList(){
-    if(!currentSemester) return;
+    if(!currentSemester){
+        document.getElementById("courseList").innerHTML = "학기를 먼저 선택하세요.";
+        return;
+    }
 
     const grade = document.getElementById("gradeSelect").value;
     let list = isOddSemester()
@@ -205,6 +305,41 @@ function showCourseList(){
     document.getElementById("courseList").innerHTML = html;
 }
 
+function showTeachingList(){
+    if(!currentSemester){
+        document.getElementById("teachingList").innerHTML = "학기를 먼저 선택하세요.";
+        return;
+    }
+
+    const takenNames = selectedTeaching.map(c=>c.name);
+
+    let html = "";
+
+    Object.keys(teachingCourses).forEach(cat=>{
+        const req = teachingRequirements[cat];
+        html += `<h4>${req.label}</h4>`;
+
+        const list = teachingCourses[cat].filter(c=>!takenNames.includes(c.name));
+
+        if(list.length===0){
+            html += "모두 선택됨<br>";
+        }
+
+        list.forEach(c=>{
+            html += `
+            <div class="course ${cat}">
+                <button onclick="addTeachingCourse('${c.name}',${c.credit},'${cat}')">
+                    추가
+                </button>
+                ${c.name} (${c.credit})
+            </div>
+            `;
+        });
+    });
+
+    document.getElementById("teachingList").innerHTML = html;
+}
+
 function addCourse(name,credit,area,ped){
     selectedCourses.push({
         name,credit,area,ped,
@@ -212,6 +347,16 @@ function addCourse(name,credit,area,ped){
     });
 
     showCourseList();
+    updateAll();
+}
+
+function addTeachingCourse(name,credit,category){
+    selectedTeaching.push({
+        name,credit,category,
+        semester:currentSemester
+    });
+
+    showTeachingList();
     updateAll();
 }
 
@@ -225,12 +370,26 @@ function removeCourse(name,semester){
     updateAll();
 }
 
+function removeTeaching(name,semester){
+    selectedTeaching =
+        selectedTeaching.filter(c =>
+            !(c.name===name && c.semester===semester)
+        );
+
+    showTeachingList();
+    updateAll();
+}
+
 function updateAll(){
     let total=0;
     let semCredit={};
     let semCourses={};
     let area={1:0,2:0,3:0,4:0,5:0,6:0};
     let ped=0;
+
+    let teachTotal=0;
+    let teachCredit={theory:0,literacy:0,practicum:0};
+    let teachCount={theory:0,literacy:0,practicum:0};
 
     semesterButtons.forEach(s=>{
         semCredit[s]=0;
@@ -240,16 +399,23 @@ function updateAll(){
     selectedCourses.forEach(c=>{
         total += c.credit;
         semCredit[c.semester]+=c.credit;
-        semCourses[c.semester].push(c);
+        semCourses[c.semester].push({...c, kind:"major"});
 
         if(c.area) area[c.area]++;
         if(c.ped) ped++;
     });
 
+    selectedTeaching.forEach(c=>{
+        teachTotal += c.credit;
+        teachCredit[c.category] += c.credit;
+        teachCount[c.category] += 1;
+        semCourses[c.semester].push({...c, kind:"teaching"});
+    });
+
     let html="";
     semesterButtons.forEach(s=>{
         html += `<div class="sem-box">
-        <b>${s}</b> (${semCredit[s]} / ${limits[s]})
+        <b>${s}</b> (전공 ${semCredit[s]} / ${limits[s]})
         ${semCredit[s] > limits[s] ? " ⚠초과" : ""}
         <br>`;
 
@@ -257,12 +423,21 @@ function updateAll(){
             html += "없음";
         }else{
             semCourses[s].forEach(c=>{
-                html += `
-                ${c.name}
-                <button class="remove-btn"
-                    onclick="removeCourse('${c.name}','${s}')">❌</button>
-                <br>
-                `;
+                if(c.kind==="major"){
+                    html += `
+                    ${c.name}
+                    <button class="remove-btn"
+                        onclick="removeCourse('${c.name}','${s}')">❌</button>
+                    <br>
+                    `;
+                }else{
+                    html += `
+                    [교직] ${c.name}
+                    <button class="remove-btn"
+                        onclick="removeTeaching('${c.name}','${s}')">❌</button>
+                    <br>
+                    `;
+                }
             });
         }
 
@@ -272,26 +447,47 @@ function updateAll(){
     document.getElementById("semesterView").innerHTML = html;
     document.getElementById("totalCredit").innerHTML =
         `총 전공학점: ${total} / 50`;
+    document.getElementById("totalTeachCredit").innerHTML =
+        `총 교직학점: ${teachTotal} (이론 ${teachCredit.theory}/12, 소양 ${teachCredit.literacy}/6, 실습 ${teachCredit.practicum}/4)`;
+    document.getElementById("grandTotalCredit").innerHTML =
+        `총 학점(전공+교직): ${total + teachTotal}`;
 
     const major = total >= 50;
     const a1 = area[1] >= 2;
     const others = [2,3,4,5,6].every(n=>area[n]>=1);
     const pedOk = ped >= 3;
 
-    document.getElementById("result").innerHTML =
-        major && a1 && others && pedOk
-        ? "🎉 졸업 / 교직 충족"
-        : "⚠ 미충족";
+    const theoryOk = hasTeachingCert || (teachCredit.theory >= teachingRequirements.theory.minCredit &&
+                      teachCount.theory  >= teachingRequirements.theory.minCount);
+    const literacyOk = hasTeachingCert || teachCredit.literacy >= teachingRequirements.literacy.minCredit;
+    const practicumOk = hasTeachingCert || teachCredit.practicum >= teachingRequirements.practicum.minCredit;
+
+    const allOk = major && a1 && others && pedOk && theoryOk && literacyOk && practicumOk;
+
+    const resultEl = document.getElementById("result");
+    resultEl.className = `result-box ${allOk ? "ok" : "bad"}`;
+    resultEl.innerHTML = allOk ? "🎉 졸업 / 교직 충족" : "⚠ 미충족";
+
+    function line(label, current, target, ok){
+        return `<div class="status-line ${ok?"ok":"bad"}">
+            ${label}: ${current}/${target} ${ok?"✅":"❌"}
+        </div>`;
+    }
 
     document.getElementById("detail").innerHTML =
         `
-        교직분야1: ${area[1]}/2<br>
-        교직분야2: ${area[2]}/1<br>
-        교직분야3: ${area[3]}/1<br>
-        교직분야4: ${area[4]}/1<br>
-        교직분야5: ${area[5]}/1<br>
-        교직분야6: ${area[6]}/1<br>
-        교과필수: ${ped}/3
+        ${line("교직분야1", area[1], 2, a1)}
+        ${line("교직분야2", area[2], 1, area[2]>=1)}
+        ${line("교직분야3", area[3], 1, area[3]>=1)}
+        ${line("교직분야4", area[4], 1, area[4]>=1)}
+        ${line("교직분야5", area[5], 1, area[5]>=1)}
+        ${line("교직분야6", area[6], 1, area[6]>=1)}
+        ${line("교과교육 필수", ped, 3, pedOk)}
+        <br><b>교직 이수 요건</b>${hasTeachingCert ? ' <span class="status-ok">(정교사 보유로 전체 자동 충족)</span>' : ''}<br>
+        ${line("교직이론(학점)", teachCredit.theory, 12, hasTeachingCert || teachCredit.theory>=12)}
+        ${line("교직이론(과목수)", teachCount.theory, 6, hasTeachingCert || teachCount.theory>=6)}
+        ${line("교직소양", teachCredit.literacy, 6, literacyOk)}
+        ${line("교육실습", teachCredit.practicum, 4, practicumOk)}
         `;
 }
 
