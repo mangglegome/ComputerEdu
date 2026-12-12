@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>2022 개정 교육과정 플래시카드</title>
-<meta name="claude:search" content="2022 개정 교육과정 총론과 정보과 내용을 외우기 위한 플래시카드 학습 도구입니다. 카드를 눌러 뒤집고, 알아요/헷갈려요로 표시하며 영역별로 골라 복습합니다. 고등학교 인공지능 기초 성취기준은 빈칸 채우기 카드로 학습합니다. 교원임용·교육과정 공부용 암기 카드 앱과 비슷합니다.">
+<meta name="claude:search" content="2022 개정 교육과정 총론과 정보과 내용을 외우기 위한 플래시카드 학습 도구입니다. 카드를 눌러 뒤집고, 알아요/헷갈려요로 표시하며 영역별로 골라 복습합니다. 고등학교 인공지능 기초 성취기준은 빈칸 채우기 카드로 학습하며, 시험 모드에서는 빈칸에 직접 입력하고 정답 여부를 채점합니다. 교원임용·교육과정 공부용 암기 카드 앱과 비슷합니다.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -34,6 +34,13 @@ h1{font-size:1.25rem;margin:0 0 4px}
 .card[data-t="c"] .tag{background:var(--line);color:var(--ink)}
 .card[data-t="c"] .q{font-size:1.05rem;font-weight:500;line-height:2}
 .card[data-t="c"] .a{line-height:2}
+.in{font:inherit;color:var(--ink);background:transparent;border:0;border-bottom:2px solid var(--ink);border-radius:0;text-align:center;padding:0 2px;margin:0 3px;max-width:100%}
+.in:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.in.ok{border-color:var(--ok);color:var(--ok);font-weight:700}
+.in.bad{border-color:var(--no);color:var(--no);font-weight:700}
+.fix{color:var(--ok);font-weight:700;font-size:.9em}
+.exam{margin-top:14px;display:flex;gap:12px;align-items:center}
+#res{font-size:.95rem;font-weight:700}
 .bl{background:var(--ink);color:transparent;border-radius:3px;padding:0 3px;user-select:none}
 .an{background:none;color:var(--no);font-weight:700;border-bottom:2px solid var(--no)}
 .tag{align-self:flex-start;font-size:.75rem;padding:2px 10px;border-radius:999px;margin-bottom:14px}
@@ -63,14 +70,15 @@ h1{font-size:1.25rem;margin:0 0 4px}
   <button class="tab" data-f="c" aria-pressed="false">인공지능 기초 빈칸</button>
   <button class="tab" data-f="w" aria-pressed="false">헷갈리는 카드</button>
   <button class="tab" id="shuf" aria-pressed="false">섞기</button>
+  <button class="tab" id="exm" aria-pressed="false">시험 모드</button>
 </div>
 <div class="bar"><span id="pos"></span><span id="score"></span></div>
 <div class="prog"><i id="pb"></i></div>
 <div id="stage">
-  <div class="scene"><button class="card" id="card" aria-label="플래시카드, 눌러서 뒤집기">
-    <div class="face front"><span class="tag" id="t1"></span><div class="q" id="q"></div><div class="hint">눌러서 답 보기</div></div>
+  <div class="scene"><div class="card" id="card" role="button" tabindex="0" aria-label="플래시카드, 눌러서 뒤집기">
+    <div class="face front"><span class="tag" id="t1"></span><div class="q" id="q"></div><div class="exam" id="exam"></div><div class="hint" id="hint">눌러서 답 보기</div></div>
     <div class="face back"><span class="tag" id="t2"></span><div class="a" id="a"></div></div>
-  </button></div>
+  </div></div>
   <div class="row">
     <button class="btn" id="prev">이전</button>
     <button class="btn no" id="no">헷갈려요</button>
@@ -194,15 +202,33 @@ function render(){
   var c=l[st.idx];
   $("card").classList.remove("flip");
   $("card").dataset.t=c.t;
-  if(c.t==="c"){$("q").innerHTML=cz(c.q,false);$("a").innerHTML=cz(c.q,true)}else{$("q").textContent=c.q;$("a").textContent=c.a}
+  var ex=!!st.exam&&c.t==="c";
+  if(c.t==="c"){$("q").innerHTML=ex?cze(c.q):cz(c.q,false);$("a").innerHTML=cz(c.q,true)}else{$("q").textContent=c.q;$("a").textContent=c.a}
+  $("exam").innerHTML=ex?'<button class="btn" id="grade" type="button" style="flex:none;padding:8px 18px">채점하기</button><span id="res"></span>':"";
+  $("hint").textContent=ex?"빈칸을 채우고 채점하세요. 다른 곳을 누르면 정답이 보여요":"눌러서 답 보기";
   $("t1").textContent=T[c.t];$("t2").textContent=T[c.t]+" · 답";
   $("pos").textContent=(st.idx+1)+" / "+l.length;
   $("pb").style.width=((st.idx+1)/l.length*100)+"%";
 }
+function cze(s){return s.replace(/\[\[(.+?)\]\]/g,function(m,x){return '<input class="in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="빈칸" data-a="'+x.replace(/"/g,"&quot;")+'" style="width:'+Math.max(4,x.length*1.1+2)+'em">'})}
+function norm(s){return s.replace(/\s+/g,"").replace(/[·ㆍ・]/g,"").toLowerCase()}
+function grade(){
+  var ins=document.querySelectorAll("#q .in"),right=0,g=$("grade");
+  if(!ins.length||!g||g.disabled)return;
+  ins.forEach(function(el){var ok=norm(el.value)===norm(el.dataset.a);el.className="in "+(ok?"ok":"bad");el.readOnly=true;if(ok)right++;else{var f=document.createElement("span");f.className="fix";f.textContent=" ("+el.dataset.a+")";el.after(f)}});
+  var all=right===ins.length,c=st.list[st.idx],k=0,u=0;
+  g.disabled=true;
+  $("res").textContent=(all?"정답! ":"오답 ")+"("+right+"/"+ins.length+")";
+  $("res").style.color=all?"var(--ok)":"var(--no)";
+  st.mark[c.n]=all?"ok":"no";
+  Object.keys(st.mark).forEach(function(x){st.mark[x]==="ok"?k++:u++});
+  $("score").textContent="알아요 "+k+" · 헷갈려요 "+u;
+}
 function flip(){$("card").classList.toggle("flip")}
 function go(d){var n=st.idx+d;if(n<0)return;st.idx=n;render()}
 function mark(v){var c=st.list[st.idx];if(!c)return;st.mark[c.n]=v;go(1)}
-$("card").onclick=flip;
+$("card").onclick=function(e){if(e.target.id==="grade"){grade();return}if(e.target.closest(".in,.exam"))return;flip()};
+$("card").onkeydown=function(e){if(e.target===$("card")&&(e.key==="Enter"||e.key===" ")){e.preventDefault();flip()}};
 $("next").onclick=function(){go(1)};
 $("prev").onclick=function(){go(-1)};
 $("ok").onclick=function(){mark("ok")};
@@ -210,12 +236,14 @@ $("no").onclick=function(){mark("no")};
 $("again").onclick=function(){build()};
 $("tabs").onclick=function(e){
   var b=e.target.closest(".tab");if(!b)return;
+  if(b.id==="exm"){st.exam=!st.exam;b.setAttribute("aria-pressed",st.exam?"true":"false");render();return}
   if(b.id==="shuf"){st.shuffle=!st.shuffle;b.setAttribute("aria-pressed",st.shuffle);build();return}
   st.f=b.dataset.f;
   [].forEach.call(document.querySelectorAll(".tab[data-f]"),function(t){t.setAttribute("aria-pressed",t===b)});
   build();
 };
 document.addEventListener("keydown",function(e){
+  if(e.target.tagName==="INPUT"){if(e.key==="Enter")grade();return}
   if(e.key==="ArrowRight")go(1);
   else if(e.key==="ArrowLeft")go(-1);
   else if(e.key===" "&&document.activeElement!==$("card")&&e.target.tagName!=="BUTTON"){e.preventDefault();flip()}
